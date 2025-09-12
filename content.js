@@ -62,16 +62,10 @@ function displayVariations() {
         popup.style.marginBottom = '10px';
         popup.style.fontFamily = 'Arial, sans-serif';
 
-        const productHeader = document.querySelector('.product-title, h1');
-        if (productHeader && productHeader.parentElement) {
-            productHeader.parentElement.insertBefore(popup, productHeader);
-        } else {
-            popup.style.display = 'none';
-            document.body.prepend(popup);
-        }
+        // Inject the popup at the top of the #root element, or body as a fallback.
+        const injectionPoint = document.getElementById('root') || document.body;
+        injectionPoint.prepend(popup);
     }
-
-    popup.style.display = 'block';
 
     if (sizeCount === 0 && colorCount === 0) {
         popup.innerHTML = `<p>No variations detected.</p>`;
