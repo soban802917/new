@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "AliExpress Variation Detector",
+  "version": "1.0",
+  "description": "Detects and displays product variations on AliExpress.",
+  "permissions": [],
+  "content_scripts": [
+    {
+      "matches": ["https://www.aliexpress.com/item/*"],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ]
+}
