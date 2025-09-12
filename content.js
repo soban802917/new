@@ -3,27 +3,11 @@ if (window.self !== window.top) {
     return;
 }
 
-// NOTE: The following XPaths were provided in the project requirements.
-// They are highly specific and may break if AliExpress changes its page structure.
-// A more robust solution would use more flexible selectors (e.g., based on class names).
 const XPATHS = {
     size: '//*[@id="root"]/div/div[1]/div/div[1]/div[1]/div[2]/div[6]/div/div[2]/div[2]',
     color: '//*[@id="root"]/div/div[1]/div/div[1]/div[1]/div[2]/div[6]/div/div[1]/div[2]',
     variationRoot: '//*[@id="root"]/div/div[1]/div/div[1]/div[1]/div[2]/div[6]/div'
 };
-
-// Debounce function to limit how often a function is called
-function debounce(func, wait) {
-    let timeout;
-    return function executedFunction(...args) {
-        const later = () => {
-            clearTimeout(timeout);
-            func(...args);
-        };
-        clearTimeout(timeout);
-        timeout = setTimeout(later, wait);
-    };
-}
 
 function getElementByXPath(xpath) {
     try {
@@ -34,20 +18,45 @@ function getElementByXPath(xpath) {
     }
 }
 
-// Function to get the number of variations
-function getVariationCount(xpath) {
-    const container = getElementByXPath(xpath);
-    if (container) {
-        // Count child elements that represent variations
-        return container.children.length;
+function getUniqueSizeCount() {
+    const sizeContainer = getElementByXPath(XPATHS.size);
+    const sizeOptions = new Set();
+    if (sizeContainer) {
+        const sizeElements = sizeContainer.querySelectorAll('*');
+        sizeElements.forEach(option => {
+            const optionText = option.innerText.trim().toLowerCase();
+            if (optionText) {
+                const sizeLabel = optionText.split('(')[0].trim();
+                if (sizeLabel.length > 0) {
+                    sizeOptions.add(sizeLabel);
+                }
+            }
+        });
     }
-    return 0;
+    return sizeOptions.size;
 }
 
-// Function to display the variation counts
+function getUniqueColorCount() {
+    const colorContainer = getElementByXPath(XPATHS.color);
+    const colorOptions = new Set();
+    if (colorContainer) {
+        const colorElements = colorContainer.querySelectorAll('*');
+        colorElements.forEach(option => {
+            const optionText = option.innerText.trim().toLowerCase();
+            const imgSrc = option.querySelector('img') ? option.querySelector('img').src : '';
+            if (optionText.length > 0) {
+                colorOptions.add(optionText);
+            } else if (imgSrc) {
+                colorOptions.add(imgSrc);
+            }
+        });
+    }
+    return colorOptions.size;
+}
+
 function displayVariations() {
-    const sizeCount = getVariationCount(XPATHS.size);
-    const colorCount = getVariationCount(XPATHS.color);
+    const sizeCount = getUniqueSizeCount();
+    const colorCount = getUniqueColorCount();
 
     let popup = document.getElementById('variation-popup');
     if (!popup) {
@@ -61,8 +70,6 @@ function displayVariations() {
         popup.style.marginTop = '10px';
         popup.style.marginBottom = '10px';
         popup.style.fontFamily = 'Arial, sans-serif';
-
-        // Inject the popup at the top of the #root element, or body as a fallback.
         const injectionPoint = document.getElementById('root') || document.body;
         injectionPoint.prepend(popup);
     }
@@ -70,15 +77,28 @@ function displayVariations() {
     if (sizeCount === 0 && colorCount === 0) {
         popup.innerHTML = `<p>No variations detected.</p>`;
     } else {
-        // If a variation type (e.g., size) doesn't exist, we treat its count as 1 for the total calculation.
-        // The display will show "N/A" for the non-existent type, which is clear for the user.
-        const totalVariations = (sizeCount || 1) * (colorCount || 1);
+        let totalVariations = 0;
+        if (sizeCount > 0 || colorCount > 0) {
+            totalVariations = (sizeCount || 1) * (colorCount || 1);
+        }
         popup.innerHTML = `
             <p style="margin: 0; padding: 2px 0;">Unique Size Variations: <strong>${sizeCount > 0 ? sizeCount : 'N/A'}</strong></p>
             <p style="margin: 0; padding: 2px 0;">Unique Color Variations: <strong>${colorCount > 0 ? colorCount : 'N/A'}</strong></p>
             <p style="margin: 0; padding: 2px 0;">Total Unique Variations: <strong>${totalVariations}</strong></p>
         `;
     }
+}
+
+function debounce(func, wait) {
+    let timeout;
+    return function executedFunction(...args) {
+        const later = () => {
+            clearTimeout(timeout);
+            func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+    };
 }
 
 const debouncedDisplayVariations = debounce(displayVariations, 500);
@@ -88,12 +108,7 @@ debouncedDisplayVariations();
 
 // Set up the MutationObserver
 const observerTarget = getElementByXPath(XPATHS.variationRoot) || document.body;
-if (observerTarget === document.body) {
-    console.warn("Variation root element not found. Falling back to observing document.body. This may impact performance.");
-}
-
 const observer = new MutationObserver(debouncedDisplayVariations);
-
 observer.observe(observerTarget, {
     childList: true,
     subtree: true
