@@ -1,0 +1,10 @@
+Flask
+pytesseract
+Pillow
+opencv-python
+PyMuPDF
+reportlab
+easyocr
+google-cloud-vision
+pdfservices-sdk
+pandas

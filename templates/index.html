@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced OCR Application</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <h1>Advanced OCR Application</h1>
+        <p>Upload a PDF or image file to extract text with high accuracy.</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flashes">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <form id="upload-form" action="{{ url_for('upload_file') }}" method="post" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="file">Choose a file to upload:</label>
+                <input type="file" name="file" id="file" required>
+            </div>
+
+            <div class="form-group">
+                <label for="ocr_method">Select OCR Method:</label>
+                <select name="ocr_method" id="ocr_method">
+                    <option value="tesseract">Tesseract OCR (Local)</option>
+                    <option value="easyocr">EasyOCR (Local)</option>
+                    <option value="google_vision">Google Vision API (Cloud)</option>
+                    <option value="adobe_pdf">Adobe PDF Services (Cloud, PDF only)</option>
+                </select>
+            </div>
+
+            <div id="tesseract-options" class="form-group advanced-options">
+                <label>Tesseract Preprocessing Options:</label>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="denoise" name="denoise" value="true">
+                    <label for="denoise">Apply Denoising (Removes small noise)</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="deskew" name="deskew" value="true">
+                    <label for="deskew">Attempt to Deskew (Corrects tilted images)</label>
+                </div>
+            </div>
+
+            <button type="submit" class="btn" id="submit-btn">Extract Text</button>
+            <div class="loader-container" style="display: none;">
+                <div class="loader"></div>
+                <p>Processing, please wait... This may take a moment.</p>
+            </div>
+        </form>
+
+        {% if result %}
+        <div class="result">
+            <h2>Results:</h2>
+            <div class="result-text-container">
+                <pre id="result-text">{{ result['text'] }}</pre>
+                <button id="copy-btn" class="copy-btn" title="Copy to Clipboard">
+                    <img src="{{ url_for('static', filename='images/copy-icon.svg') }}" alt="Copy">
+                </button>
+            </div>
+            {% if result['filename'] %}
+            <a href="{{ url_for('download_file', filename=result['filename']) }}" class="btn download-btn">Download Selectable PDF</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
