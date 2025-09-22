@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}OCR Results - Flask OCR{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="bi bi-file-earmark-text"></i> Document: {{ filename }}</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-muted">Document Information</h6>
+                        <ul class="list-unstyled">
+                            <li><strong>Filename:</strong> {{ filename }}</li>
+                            {% if page_count %}<li><strong>Pages:</strong> {{ page_count }}</li>{% endif %}
+                            {% if archive_created %}
+                            <li><strong>Archive:</strong>
+                                <a href="{{ url_for('download_file', filename=archive_filename) }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-download"></i> Download PDF
+                                </a>
+                            </li>
+                            {% endif %}
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted">OCR Settings Used</h6>
+                        <ul class="list-unstyled">
+                            <li><strong>Mode:</strong> {{ ocr_settings.mode.title() }}</li>
+                            <li><strong>Language:</strong> {{ ocr_settings.language.upper() }}</li>
+                            <li><strong>Cleaning:</strong> {{ ocr_settings.clean.title() }}</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-file-text"></i> Extracted Text</h5>
+                <div>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="copyText()">
+                        <i class="bi bi-clipboard"></i> Copy
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="downloadText()">
+                        <i class="bi bi-download"></i> Download
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if text and text.strip() %}
+                <div class="text-content border rounded p-3" id="extracted-text">{{ text }}</div>
+                <div class="mt-2 text-muted small"><i class="bi bi-info-circle"></i> Text length: {{ text|length }} characters</div>
+                {% else %}
+                <div class="text-center text-muted py-4">
+                    <i class="bi bi-exclamation-triangle" style="font-size: 3rem;"></i>
+                    <h6 class="mt-2">No Text Found</h6>
+                    <p>No text could be extracted from this document.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        {% if metadata %}
+        <div class="card shadow mb-4">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-info-square"></i> Document Metadata</h6></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm metadata-table">
+                        <tbody>
+                            {% for item in metadata %}
+                            <tr><td class="text-muted">{{ item.key }}</td><td>{{ item.value|truncate(50) }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card shadow mb-4">
+            <div class="card-header"><h6 class="mb-0"><i class="bi bi-tools"></i> Actions</h6></div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('index') }}" class="btn btn-primary"><i class="bi bi-upload"></i> Process Another Document</a>
+                    {% if archive_created %}
+                    <a href="{{ url_for('download_file', filename=archive_filename) }}" class="btn btn-outline-success">
+                        <i class="bi bi-download"></i> Download Searchable PDF
+                    </a>
+                    {% endif %}
+                    <button class="btn btn-outline-secondary" onclick="printResults()"><i class="bi bi-printer"></i> Print Results</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-info">
+            <div class="card-header bg-info text-white"><h6 class="mb-0"><i class="bi bi-lightbulb"></i> Tips for Better Results</h6></div>
+            <div class="card-body">
+                <ul class="small mb-0">
+                    <li>Use high-resolution images (300+ DPI)</li>
+                    <li>Ensure good contrast between text and background</li>
+                    <li>Select the correct language for your document</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function copyText() {
+    const textElement = document.getElementById('extracted-text');
+    if (textElement) {
+        const text = textElement.textContent;
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(() => showToast('Text copied!', 'success'))
+            .catch(err => fallbackCopyText(text));
+        } else fallbackCopyText(text);
+    }
+}
+
+function fallbackCopyText(text) {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-999999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try {
+        document.execCommand('copy');
+        showToast('Text copied!', 'success');
+    } catch (err) {
+        showToast('Failed to copy text', 'error');
+    }
+    document.body.removeChild(textArea);
+}
+
+function downloadText() {
+    const textElement = document.getElementById('extracted-text');
+    if (textElement) {
+        const text = textElement.textContent;
+        const filename = '{{ filename }}'.replace(/\.[^/.]+$/, "") + '_extracted_text.txt';
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        showToast('Text file downloaded!', 'success');
+    }
+}
+
+function printResults() { window.print(); }
+
+function showToast(message, type) {
+    const toast = document.createElement('div');
+    toast.className = `alert alert-${type === 'error' ? 'danger' : 'success'} alert-dismissible fade show position-fixed`;
+    toast.style.top = '20px'; toast.style.right = '20px'; toast.style.zIndex = '9999';
+    toast.innerHTML = `${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+    document.body.appendChild(toast);
+    setTimeout(() => { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 3000);
+}
+</script>
+{% endblock %}

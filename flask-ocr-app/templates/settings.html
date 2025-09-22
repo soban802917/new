@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Flask OCR{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="bi bi-sliders"></i> OCR Configuration Settings</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-muted mb-3">Language Configuration</h6>
+                            <div class="mb-3">
+                                <label for="ocr_language" class="form-label">Default OCR Language</label>
+                                <select class="form-select" id="ocr_language" name="ocr_language">
+                                    {% for lang in available_languages %}
+                                    <option value="{{ lang }}" {% if lang == current_settings.OCR_LANGUAGE %}selected{% endif %}>{{ lang.upper() }}</option>
+                                    {% endfor %}
+                                </select>
+                                <div class="form-text">Primary language for OCR recognition</div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <h6 class="text-muted mb-3">Processing Defaults</h6>
+                            <div class="mb-3">
+                                <label for="ocr_mode" class="form-label">Default OCR Mode</label>
+                                <select class="form-select" id="ocr_mode" name="ocr_mode">
+                                    <option value="skip" {% if current_settings.OCR_MODE == 'skip' %}selected{% endif %}>Skip if text exists</option>
+                                    <option value="force" {% if current_settings.OCR_MODE == 'force' %}selected{% endif %}>Force OCR always</option>
+                                    <option value="redo" {% if current_settings.OCR_MODE == 'redo' %}selected{% endif %}>Redo OCR (remove existing)</option>
+                                </select>
+                                <div class="form-text">How to handle documents with existing text</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="clean_mode" class="form-label">Image Cleaning</label>
+                                <select class="form-select" id="clean_mode" name="clean_mode">
+                                    <option value="none" {% if current_settings.OCR_CLEAN == 'none' %}selected{% endif %}>No cleaning</option>
+                                    <option value="clean" {% if current_settings.OCR_CLEAN == 'clean' %}selected{% endif %}>Clean before OCR</option>
+                                    <option value="final" {% if current_settings.OCR_CLEAN == 'final' %}selected{% endif %}>Clean final output</option>
+                                </select>
+                                <div class="form-text">Apply image cleaning to improve accuracy</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-muted mb-3">Image Processing</h6>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="deskew" name="deskew" {% if current_settings.OCR_DESKEW %}checked{% endif %}>
+                                <label class="form-check-label" for="deskew">Auto-deskew pages</label>
+                                <div class="form-text">Automatically correct skewed text</div>
+                            </div>
+
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="rotate" name="rotate" {% if current_settings.OCR_ROTATE %}checked{% endif %}>
+                                <label class="form-check-label" for="rotate">Auto-rotate pages</label>
+                                <div class="form-text">Automatically detect and correct page orientation</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="image_dpi" class="form-label">Default Image DPI</label>
+                                <input type="number" class="form-control" id="image_dpi" name="image_dpi"
+                                       value="{{ current_settings.OCR_IMAGE_DPI or '' }}" placeholder="Auto-detect" min="72" max="600">
+                                <div class="form-text">DPI for images without metadata</div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <h6 class="text-muted mb-3">System Limits</h6>
+                            <div class="mb-3">
+                                <label for="max_file_size" class="form-label">Max File Size (MB)</label>
+                                <input type="number" class="form-control" id="max_file_size" name="max_file_size"
+                                       value="{{ (current_settings.MAX_CONTENT_LENGTH / 1024 / 1024) | round(0) }}" min="1" max="100" readonly>
+                                <div class="form-text">Maximum upload file size</div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Allowed File Types</label>
+                                <div class="border rounded p-2 bg-light">
+                                    <small class="text-muted">
+                                        {% for ext in current_settings.ALLOWED_EXTENSIONS %}<span class="badge bg-secondary me-1">{{ ext.upper() }}</span>{% endfor %}
+                                    </small>
+                                </div>
+                                <div class="form-text">File types accepted for processing</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle"></i> Save Settings</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <i class="bi bi-gear text-primary" style="font-size: 2rem;"></i>
+                        <h6 class="card-title mt-2">System Check</h6>
+                        <p class="card-text small text-muted">Verify your OCR system configuration</p>
+                        <a href="{{ url_for('system_check') }}" class="btn btn-outline-primary btn-sm">Run Check</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-body text-center">
+                        <i class="bi bi-translate text-info" style="font-size: 2rem;"></i>
+                        <h6 class="card-title mt-2">Languages</h6>
+                        <p class="card-text small text-muted">View all available OCR languages</p>
+                        <a href="{{ url_for('get_languages') }}" class="btn btn-outline-info btn-sm" target="_blank">View List</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

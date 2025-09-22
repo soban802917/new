@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}System Check - Flask OCR{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0"><i class="bi bi-gear"></i> System Configuration Check</h4>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card text-center {% if summary.status == 'error' %}border-danger{% elif summary.status == 'warning' %}border-warning{% else %}border-success{% endif %}">
+                            <div class="card-body">
+                                <h2 class="{% if summary.status == 'error' %}text-danger{% elif summary.status == 'warning' %}text-warning{% else %}text-success{% endif %}">
+                                    {% if summary.status == 'error' %}<i class="bi bi-x-circle-fill"></i>
+                                    {% elif summary.status == 'warning' %}<i class="bi bi-exclamation-triangle-fill"></i>
+                                    {% else %}<i class="bi bi-check-circle-fill"></i>{% endif %}
+                                </h2>
+                                <h6 class="text-uppercase">{{ summary.status }}</h6>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-9">
+                        <div class="row">
+                            <div class="col-4"><div class="text-center"><h3 class="text-success">{{ summary.info }}</h3><small class="text-muted">Passed</small></div></div>
+                            <div class="col-4"><div class="text-center"><h3 class="text-warning">{{ summary.warnings }}</h3><small class="text-muted">Warnings</small></div></div>
+                            <div class="col-4"><div class="text-center"><h3 class="text-danger">{{ summary.errors }}</h3><small class="text-muted">Errors</small></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <h5 class="mb-3">Detailed Check Results</h5>
+                <div class="list-group">
+                    {% for check in checks %}
+                    <div class="list-group-item">
+                        <div class="d-flex align-items-start">
+                            <span class="system-check-icon {% if check.level == 'error' %}check-error{% elif check.level == 'warning' %}check-warning{% else %}check-success{% endif %}">
+                                {% if check.level == 'error' %}<i class="bi bi-x-circle-fill"></i>
+                                {% elif check.level == 'warning' %}<i class="bi bi-exclamation-triangle-fill"></i>
+                                {% else %}<i class="bi bi-check-circle-fill"></i>{% endif %}
+                            </span>
+                            <div class="flex-grow-1">
+                                <p class="mb-1">{{ check.message }}</p>
+                                {% if check.code %}<small class="text-muted">Code: {{ check.code }}</small>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="mt-4">
+                    <button class="btn btn-primary" onclick="refreshChecks()"><i class="bi bi-arrow-clockwise"></i> Refresh Checks</button>
+                    <a href="{{ url_for('get_languages') }}" class="btn btn-outline-info" target="_blank"><i class="bi bi-translate"></i> View Languages</a>
+                    <a href="{{ url_for('settings') }}" class="btn btn-outline-secondary"><i class="bi bi-sliders"></i> Configure Settings</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function refreshChecks() {
+    const btn = event.target;
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Checking...';
+    btn.disabled = true;
+    fetch('/api/system-check').then(response => response.json()).then(data => window.location.reload())
+    .catch(error => { console.error('Error refreshing checks:', error); btn.innerHTML = originalText; btn.disabled = false; alert('Failed to refresh system checks'); });
+}
+</script>
+{% endblock %}
