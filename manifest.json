@@ -1,18 +1,27 @@
 {
   "manifest_version": 3,
-  "name": "AliExpress Variation Detector",
-  "version": "1.2",
-  "description": "Detects and displays product variations on AliExpress.",
-  "permissions": [],
+  "name": "Ebay Order Counter",
+  "version": "1.0",
+  "description": "Counts orders for each item on eBay order pages.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.ebay.com/sh/ord/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": [
-        "*://*.aliexpress.com/item/*",
-        "*://*.aliexpress.com/p/item/*",
-        "*://*.aliexpress.com/i/*"
-      ],
-      "js": ["content.js"],
-      "run_at": "document_end"
+      "matches": ["https://www.ebay.com/sh/ord/*"],
+      "js": ["content.js"]
     }
-  ]
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
 }
