@@ -1,56 +1,66 @@
-chrome.runtime.onInstalled.addListener(() => {
-  console.log("Ebay Order Counter extension installed.");
-  // Initialize storage
-  chrome.storage.local.set({ ebayOrderData: {} });
-});
+// eBay Sales Tracker v4.0 - background.js
+// Manages data synchronization with the backend Google Apps Script.
 
-// Listener for messages from content script
+const SERVER_URL = "https://script.google.com/macros/s/YOUR_APPS_SCRIPT_ID/exec"; // IMPORTANT: User must replace this URL.
+
+// A single listener to handle all incoming messages.
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "sendData") {
-    console.log("Data received from content script:", request.data);
-    const { profileName, items, url } = request.data;
-
-    // Extract the filter status from the URL to keep data from different pages separate
-    const urlParams = new URLSearchParams(new URL(url).search);
-    const filterStatus = urlParams.get('filter') || 'status:ALL_ORDERS';
-
-    chrome.storage.local.get('ebayOrderData', (result) => {
-      let allData = result.ebayOrderData || {};
-
-      // Ensure the profile entry exists
-      if (!allData[profileName]) {
-        allData[profileName] = {};
+  // 1. Handle the request from the popup to initiate a sync.
+  if (request.action === "syncData") {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (tabs && tabs.length > 0) {
+        chrome.scripting.executeScript({
+          target: { tabId: tabs[0].id },
+          files: ["content.js"],
+        });
+      } else {
+        console.error("No active tab found to inject content script.");
+        chrome.runtime.sendMessage({ action: "updateStatus", status: "Error: No active tab found." });
       }
-
-      // Update the data for the specific filter
-      allData[profileName][filterStatus] = items;
-
-      // Save the updated data back to storage
-      chrome.storage.local.set({ ebayOrderData: allData }, () => {
-        console.log('Data saved:', allData);
-        // After saving, send the new data to Google Sheets
-        sendToGoogleSheet({ profileName, items });
-      });
     });
-    // Respond to the content script if needed
-    sendResponse({ status: "success" });
+    return true; // Keep the message channel open for a potential async response.
   }
-  // Keep the message channel open for asynchronous response
-  return true;
+
+  // 2. Handle the data payload from the content script.
+  if (request.action === "sendData") {
+    console.log("Background script received data from content script:", request.payload);
+
+    // Add the targetSheet property to the payload as per the directive.
+    const payloadWithTarget = {
+      ...request.payload,
+      targetSheet: "today's-order",
+    };
+
+    // Send the consolidated data to the backend Google Apps Script.
+    fetch(SERVER_URL, {
+      method: 'POST',
+      mode: 'cors',
+      cache: 'no-cache',
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payloadWithTarget),
+    })
+    .then(response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+      return response.json();
+    })
+    .then(data => {
+      console.log("Backend response:", data);
+      sendResponse({ status: "success", data: data });
+      // Notify the user of success via the popup.
+      chrome.runtime.sendMessage({ action: "updateStatus", status: "Sync successful!" });
+    })
+    .catch(error => {
+      console.error("Error sending data to backend:", error);
+      sendResponse({ status: "error", message: error.toString() });
+      // Notify the user of the error via the popup.
+      chrome.runtime.sendMessage({ action: "updateStatus", status: `Error: ${error.message}` });
+    });
+
+    return true; // Indicates that the response is sent asynchronously.
+  }
 });
-
-function sendToGoogleSheet(data) {
-  const webAppUrl = 'https://script.google.com/macros/s/AKfycbx9C5JPCnL3paXtrqdYqQc1_WBkSh2bFzcA4iGAE2-LtB4qlNz_K8COvg1q42_61gZ_jA/exec';
-
-  fetch(webAppUrl, {
-    method: 'POST',
-    mode: 'no-cors', // Important: 'no-cors' is needed for sending data to Google Scripts from a Chrome extension
-    cache: 'no-cache',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(data),
-  })
-  .then(response => console.log('Successfully sent data to Google Sheet.'))
-  .catch(error => console.error('Error sending data to Google Sheet:', error));
-}

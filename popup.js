@@ -1,50 +1,31 @@
-document.addEventListener('DOMContentLoaded', function() {
-  const dataContainer = document.getElementById('data-container');
+// eBay Sales Tracker v4.0 - popup.js
+// Manages the user interface and interactions for the extension's popup.
 
-  // Load data from storage
-  chrome.storage.local.get('ebayOrderData', (result) => {
-    const allData = result.ebayOrderData;
-    if (!allData || Object.keys(allData).length === 0) {
-      dataContainer.innerHTML = '<p>No data collected yet. Please visit an eBay orders page.</p>';
-      return;
-    }
+document.addEventListener('DOMContentLoaded', () => {
+    const syncButton = document.getElementById('syncButton');
+    const statusDiv = document.getElementById('status');
 
-    // Aggregate data from all profiles and filters
-    const aggregatedItems = {};
-    for (const profile in allData) {
-      for (const filter in allData[profile]) {
-        const items = allData[profile][filter];
-        for (const itemId in items) {
-          aggregatedItems[itemId] = (aggregatedItems[itemId] || 0) + items[itemId];
-        }
-      }
-    }
+    syncButton.addEventListener('click', () => {
+        statusDiv.textContent = 'Syncing...';
+        syncButton.disabled = true;
 
-    // Sort items by count in descending order
-    const sortedItems = Object.entries(aggregatedItems).sort(([, a], [, b]) => b - a);
-
-    if (sortedItems.length === 0) {
-      dataContainer.innerHTML = '<p>No items found on the pages visited.</p>';
-      return;
-    }
-
-    // Display the sorted data
-    sortedItems.forEach(([itemId, count]) => {
-      const itemElement = document.createElement('div');
-      itemElement.className = 'item-entry';
-
-      const itemLink = document.createElement('a');
-      itemLink.href = `https://www.ebay.com/itm/${itemId}`;
-      itemLink.textContent = `Item ID: ${itemId}`;
-      itemLink.target = '_blank'; // Open in new tab
-
-      const itemCount = document.createElement('span');
-      itemCount.className = 'item-count';
-      itemCount.textContent = `Sold: ${count}`;
-
-      itemElement.appendChild(itemLink);
-      itemElement.appendChild(itemCount);
-      dataContainer.appendChild(itemElement);
+        // Message background script to start the process
+        chrome.runtime.sendMessage({ action: "syncData" }, response => {
+            // This callback may not be invoked if the background script sends a message back asynchronously.
+            // We will rely on the listener below for status updates.
+            if (chrome.runtime.lastError) {
+                statusDiv.textContent = 'Error initiating sync.';
+                console.error(chrome.runtime.lastError.message);
+                syncButton.disabled = false;
+            }
+        });
     });
-  });
+
+    // Listen for status updates from the background script
+    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+        if (request.action === "updateStatus") {
+            statusDiv.textContent = request.status;
+            syncButton.disabled = false; // Re-enable button on completion or error
+        }
+    });
 });

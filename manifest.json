@@ -1,27 +1,39 @@
 {
   "manifest_version": 3,
-  "name": "Ebay Order Counter",
-  "version": "1.0",
-  "description": "Counts orders for each item on eBay order pages.",
+  "name": "eBay Sales Tracker v4.0 - Data Integrity Zenith",
+  "version": "4.0",
+  "description": "A Chrome extension to track eBay sales and listing data with guaranteed data integrity through a backend upsert mechanism.",
   "permissions": [
     "storage",
-    "tabs",
     "activeTab",
     "scripting"
-  ],
-  "host_permissions": [
-    "https://www.ebay.com/sh/ord/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "content_scripts": [
     {
-      "matches": ["https://www.ebay.com/sh/ord/*"],
+      "matches": ["*://www.ebay.com/sh/ovw", "*://www.ebay.com/sh/lst/active", "*://www.ebay.com/sh/ord/*"],
       "js": ["content.js"]
     }
   ],
-  "action": {
-    "default_popup": "popup.html"
-  }
+  "web_accessible_resources": [
+    {
+      "resources": ["icons/icon48.png"],
+      "matches": ["<all_urls>"]
+    }
+  ]
 }
